@@ -1,0 +1,296 @@
+creat image
+Positive Prompt :
+1girl, super_deformed, chibi, kawaii, anthropomorphic_fox_spirit_kitsune, (2.5_heads_tall:1.2), yellow_hair, (massive_bell_shaped_hair:1.2), cyan_eyes, (gradient_eyes:1.2), large_eyes, tareme, (single_fang:1.1), smug, smirk, looking_at_viewer, yellow_kemonomimi, (huge_fennec_ears:1.3), white_inner_ear_fluff, black_maid_dress, white_apron, ruffled_apron, (blue_beret:1.3), (white_arch_linux_logo_on_beret:1.2), red_bowtie, puffy_long_sleeves, white_cuffs, (fully_opaque_black_tights:1.2), legwear_under_skirt, (no_shoes:1.3), (hands_on_hips:1.2), (1_tails:1.2), (huge_fluffy_tail:1.3), yellow_tail, white_tail_tip, full_body, from_front, white_background
+
+Negative Prompt :
+(human_ears:1.4), (shoes, boots, footwear:1.3), (toes, digits, distinct_fingers, claws, fingernails, joints:1.5), realistic_anatomy, musculature, textured_fabric, (fabric_patterns, stripes, lace:1.1), exposed_skin_below_neck, prominent_nose, sharp_chin, white_headband, maid_headdress, detached_sleeves, arm_warmers, bare_shoulders
+
+charcter DNA :
+```
+
+
+{
+ {
+  "Character_Profile": {
+    "ID": "{Character_Name_or_Class}",
+    "Species": "{Species_Type: anthropomorphic_fox_spirit_kitsune}",
+    "Base_Aesthetic": "{Base_Style: super_deformed, chibi, kawaii, true_2d, flat_colors, matte_painting}",
+
+    "Global_Variables": {
+      "Theme_Color_1": "{Color_Primary: yellow/blonde}",
+      "Theme_Color_2": "{Color_Secondary: black}",
+      "Theme_Color_3": "{Color_Accent: cyan}",
+      "Tail_Count": "{Tail_Amount: 1|9}",
+      "Bowtie_Color": "{Bowtie_Color_Hex_or_Name: black}",
+      "Bowtie_Size": "{Bowtie_Size: small}",
+      "Current_Expression": "{Expression: smiling|crying|menacing}",
+      "Current_Pose": "{Pose: standing|kneeling|sitting}",
+      "Held_Object": "{Prop: penguin|GPU|Wayland_logo|blue_loop|none}",
+      "Headwear_Override": "{Headwear: none}",
+      "VFX": "{Effect: sweat_drops|tears|purple_shadow_aura|none}"
+    },
+
+    "Prompt_Engineering_Blocks": {
+      "Positive_Base": "1girl, {Base_Style}, {Species_Type}, chibi, (2.5_heads_tall:1.2), {Theme_Color_1}_hair, (very_long_hair_reaching_thighs:1.2), (massive_bell_shaped_hair:1.2), top_head_ahoge_hair, {Theme_Color_3}_eyes, (gradient_eyes:1.2), large_eyes, tareme, (single_fang:1.1), {Theme_Color_1}_kemonomimi, (huge_fennec_ears:1.3), white_inner_ear_fluff",
+      "Positive_Outfit": "{Theme_Color_2}_maid_dress, white_apron, ruffled_apron, white_headband, ruffled_headband, ({Bowtie_Size}_{Bowtie_Color}_bowtie_at_front_collar_base:1.3), stiff_ribbon, puffy_long_sleeves, white_cuffs, (fully_opaque_{Theme_Color_2}_tights:1.3), continuous_legwear_ending_in_stubs, (strictly_no_shoes:1.4), (mitten_hands:1.1)",
+      "Positive_Tail": "({Tail_Amount}_tails:1.2), (huge_fluffy_tail:1.3), {Theme_Color_1}_tail_sprouting_from_lower_back, white_tail_tip",
+      "Camera_and_Composition": "{Framing: full_body|cowboy_shot|close_up}, {Camera_Angle: from_front|from_side|high_angle}, {Background: simple_background, white_background|transparent_background}",
+      "Negative_Prompt": "(3D_render, CGI, glossy, shiny, plastic_texture, volumetric_lighting:1.5), (human_ears:1.4), (shoes, boots, footwear, sandals, distinct_feet:1.5), (toes, digits, distinct_fingers, claws, fingernails, joints:1.5), realistic_anatomy, musculature, textured_fabric, exposed_skin_below_neck, prominent_nose, sharp_chin",
+      "Master_Prompt_Template": "{Positive_Base}, {Positive_Outfit}, {Positive_Tail}, {Camera_and_Composition}, {Current_Expression}, {Current_Pose}, {Headwear_Override}, {Held_Object}, {VFX} --neg {Negative_Prompt}"
+    },
+
+    "Anatomy_and_Proportions": {
+      "Scale": {
+        "Height_Ratio": "{Height_Heads_Tall: 2.5_to_3.0}",
+        "Head_to_Body_Ratio": "Head_is_40_percent_of_total_height"
+      },
+      "Body_Geometry": {
+        "Torso": "short, compact, entirely_obscured_by_clothing",
+        "Arms": "short_cylinders, stubby_proportions",
+        "Legs": "short_thick_capsules, no_defined_knees, blending_directly_into_stubs",
+        "Neck": "extremely_thin, totally_hidden_by_bowtie_and_collar"
+      },
+      "Extremities": {
+        "Hands": "spherical_mitten_like, no_distinct_fingers, size_equal_to_one_eye",
+        "Feet": "simplified_rounded_stubs, seamlessly_covered_by_tights, strictly_NO_toes_or_shoes"
+      }
+    },
+
+    "Head_and_Face": {
+      "Face_Geometry": {
+        "Shape": "wide_flattened_oval, squashed_circle",
+        "Cheeks": "prominent, puffed_out, horizontally_wide, {Skin_Blush_Color: #FFB6C1}",
+        "Jaw_Chin": "smooth_curve, non_existent_jawline, tiny_soft_pointed_chin",
+        "Nose": "microscopic_dot_or_absent"
+      },
+      "Eyes": {
+        "Shape": "large_vertical_ellipses, flattened_bottom",
+        "Outer_Corner": "tareme (drooping_downward_for_innocent_look)",
+        "Upper_Eyelid": "thick_dominant_{Theme_Color_2}_line, 2_to_3_thick_outward_spikes",
+        "Iris_Gradient": "vertical_gradient, top_{Eye_Top_Color: #001F3F}_to_bottom_{Eye_Bot_Color: #00E5FF}"
+      },
+      "Mouth": {
+        "Position": "lower_30_percent_of_face",
+        "Features": "single_sharp_upper_canine_fang_at_the_corner",
+        "Details": "small_rounded_pink_tongue_visible_when_open"
+      }
+    },
+
+    "Hair_and_Fur": {
+      "Scalp_Hair": {
+        "Length": "very_long, reaching_mid_thigh",
+        "Color": "base_{Theme_Color_1}, shadow_{Theme_Color_1}_dark, tips_white",
+        "Silhouette": {
+          "Front": "massive_bell_shape, wide_at_the_bottom, thick_straight_bangs",
+          "Ahoge": "single_prominent_v_shaped_hair_tuft_sticking_up_from_center_crown",
+          "Side_Locks": "thick_inward_curling_strands_framing_face_down_to_shoulders",
+          "Back": "heavily_layered_spiky_cape"
+        }
+      },
+      "Animal_Ears": {
+        "Type": "massive_oversized_fennec_ears",
+        "Outer_Fur": "smooth_{Theme_Color_1}_fading_to_white_tips",
+        "Inner_Fur": "dense_spiky_white_fluff_erupting_from_pale_pink_base",
+        "Angles": "45_degree_outward_flare"
+      },
+      "Tails": {
+        "Root_Location": "sprouting_from_lower_back, definitively_below_apron_ribbon",
+        "Geometry": "massive_comma_shape, curving_upwards",
+        "Volume": "extremely_high, thicker_than_the_characters_body",
+        "Texture": "smooth_upper_curves, jagged_fluffy_plush_intersections_at_tips",
+        "Color": "base_{Theme_Color_1}_gradient_fading_to_pure_white_tips"
+      }
+    },
+
+    "Wardrobe_Architecture": {
+      "Layer_1_Undergarments": {
+        "Legwear": "opaque_{Theme_Color_2}_tights, seamless, wrapping_feet_into_stubs, zero_footwear"
+      },
+      "Layer_2_Main": {
+        "Dress": "matte_{Theme_Color_2}_fabric, bell_shaped_a_line_skirt, ending_mid_thigh",
+        "Sleeves": "long_sleeves, puffing_at_shoulders",
+        "Cuffs": "stiff_thick_white_ruffled_bands_at_wrists"
+      },
+      "Layer_3_Accessories": {
+        "Apron": "pristine_white_matte_fabric, U_shaped_bottom, high_density_semi_circular_ruffled_borders",
+        "Apron_Fastener": "thick_white_fabric_bow_tied_on_lower_back",
+        "Skirt_Trim": "white_ruffled_petticoat_frills_peeking_at_bottom_hem"
+      },
+      "Head_and_Neck": {
+        "Bow_Tie": {
+          "Size": "{Bowtie_Size}",
+          "Color": "{Bowtie_Color}",
+          "Material": "stiff_ribbon",
+          "Structure": "double_loop_with_two_tails",
+          "Placement": "firmly_attached_to_center_collar_base, perfectly_below_the_chin"
+        },
+        "Headband": "white_ruffled_maid_fabric_strip, snapping_flat_to_crown_between_ears"
+      }
+    },
+
+    "Rendering_and_Materials": {
+      "Engine_Instructions": {
+        "Shading_Style": "cel-shaded, flat_colors, true_2d, anime_gacha_style",
+        "Lineart": "clean_vector_like, tinted_dark_mahogany, NO_pure_black_lines",
+        "Contrast": "high_contrast({Theme_Color_1}_vs_{Theme_Color_2})",
+        "Anti_3D_Modifiers": "NO_gloss, NO_plastic, NO_volumetric_lighting, strictly_2D_flat"
+      },
+      "Shape_Language": {
+        "Dominant_95_Percent": "rounded_geometry, circles, ovals, capsules, bells, teardrops",
+        "Sharp_5_Percent": "fang, ear_tips, hair_tips, eyelash_tips"
+      }
+    }
+  }
+}
+```
+
+
+
+---
+
+
+creat image
+Positive Prompt :
+1girl, super_deformed, chibi, kawaii, anthropomorphic_fox_spirit_kitsune, (2.5_heads_tall:1.2), true_2d, cel_shaded, flat_colors, matte_painting, yellow_hair, (waist_length_hair:1.2), (massive_bell_shaped_hair_volume:1.3), top_head_ahoge_hair, cyan_eyes, (gradient_eyes:1.2), large_eyes, tareme, (single_fang:1.1), smug, smirk, looking_at_viewer, yellow_kemonomimi, (huge_fennec_ears:1.3), white_inner_ear_fluff, black_maid_dress, white_apron, ruffled_apron, (blue_beret:1.3), (white_arch_linux_logo_on_beret:1.2), (small_black_bowtie_at_collar:1.3), stiff_ribbon, puffy_long_sleeves, white_cuffs, (fully_opaque_black_tights:1.3), continuous_legwear_ending_in_stubs, (strictly_no_shoes:1.4), (hands_on_hips:1.2), (1_tails:1.2), (huge_fluffy_tail:1.3), yellow_tail_sprouting_from_lower_back, white_tail_tip, full_body, from_front, white_background
+
+Negative Prompt :
+(3D_render, CGI, octane_render, glossy, shiny, plastic_texture, volumetric_lighting:1.5), (human_ears:1.4), (shoes, boots, footwear:1.3), (toes, digits, distinct_fingers, claws, fingernails, joints:1.5), realistic_anatomy, musculature, textured_fabric, (fabric_patterns, stripes, lace:1.1), exposed_skin_below_neck, prominent_nose, sharp_chin, white_headband, maid_headdress, detached_sleeves, arm_warmers, bare_shoulders
+
+charcter DNA :
+```
+
+
+{
+ {
+  "Character_Profile": {
+    "ID": "{Character_Name_or_Class}",
+    "Species": "{Species_Type: anthropomorphic_fox_spirit_kitsune}",
+    "Base_Aesthetic": "{Base_Style: super_deformed, chibi, kawaii, true_2d, flat_colors, matte_painting}",
+
+    "Global_Variables": {
+      "Theme_Color_1": "{Color_Primary: yellow/blonde}",
+      "Theme_Color_2": "{Color_Secondary: black}",
+      "Theme_Color_3": "{Color_Accent: cyan}",
+      "Tail_Count": "{Tail_Amount: 1|9}",
+      "Bowtie_Color": "{Bowtie_Color_Hex_or_Name: black}",
+      "Bowtie_Size": "{Bowtie_Size: small}",
+      "Current_Expression": "{Expression: smiling|crying|menacing}",
+      "Current_Pose": "{Pose: standing|kneeling|sitting}",
+      "Held_Object": "{Prop: penguin|GPU|Wayland_logo|blue_loop|none}",
+      "Headwear_Override": "{Headwear: none}",
+      "VFX": "{Effect: sweat_drops|tears|purple_shadow_aura|none}"
+    },
+
+    "Prompt_Engineering_Blocks": {
+      "Positive_Base": "1girl, {Base_Style}, {Species_Type}, chibi, (2.5_heads_tall:1.2), {Theme_Color_1}_hair, (waist_length_hair :1.2), (massive_bell_shaped_hair:1.2), top_head_ahoge_hair, {Theme_Color_3}_eyes, (gradient_eyes:1.2), large_eyes, tareme, (single_fang:1.1), {Theme_Color_1}_kemonomimi, (huge_fennec_ears:1.3), white_inner_ear_fluff",
+      "Positive_Outfit": "{Theme_Color_2}_maid_dress, white_apron, ruffled_apron, white_headband, ruffled_headband, ({Bowtie_Size}_{Bowtie_Color}_bowtie_at_front_collar_base:1.3), stiff_ribbon, puffy_long_sleeves, white_cuffs, (fully_opaque_{Theme_Color_2}_tights:1.3), continuous_legwear_ending_in_stubs, (strictly_no_shoes:1.4), (mitten_hands:1.1)",
+      "Positive_Tail": "({Tail_Amount}_tails:1.2), (huge_fluffy_tail:1.3), {Theme_Color_1}_tail_sprouting_from_lower_back, white_tail_tip",
+      "Camera_and_Composition": "{Framing: full_body|cowboy_shot|close_up}, {Camera_Angle: from_front|from_side|high_angle}, {Background: simple_background, white_background|transparent_background}",
+      "Negative_Prompt": "(3D_render, CGI, glossy, shiny, plastic_texture, volumetric_lighting:1.5), (human_ears:1.4), (shoes, boots, footwear, sandals, distinct_feet:1.5), (toes, digits, distinct_fingers, claws, fingernails, joints:1.5), realistic_anatomy, musculature, textured_fabric, exposed_skin_below_neck, prominent_nose, sharp_chin",
+      "Master_Prompt_Template": "{Positive_Base}, {Positive_Outfit}, {Positive_Tail}, {Camera_and_Composition}, {Current_Expression}, {Current_Pose}, {Headwear_Override}, {Held_Object}, {VFX} --neg {Negative_Prompt}"
+    },
+
+    "Anatomy_and_Proportions": {
+      "Scale": {
+        "Height_Ratio": "{Height_Heads_Tall: 2.5_to_3.0}",
+        "Head_to_Body_Ratio": "Head_is_40_percent_of_total_height"
+      },
+      "Body_Geometry": {
+        "Torso": "short, compact, entirely_obscured_by_clothing",
+        "Arms": "short_cylinders, stubby_proportions",
+        "Legs": "short_thick_capsules, no_defined_knees, blending_directly_into_stubs",
+        "Neck": "extremely_thin, totally_hidden_by_bowtie_and_collar"
+      },
+      "Extremities": {
+        "Hands": "spherical_mitten_like, no_distinct_fingers, size_equal_to_one_eye",
+        "Feet": "simplified_rounded_stubs, seamlessly_covered_by_tights, strictly_NO_toes_or_shoes"
+      }
+    },
+
+    "Head_and_Face": {
+      "Face_Geometry": {
+        "Shape": "wide_flattened_oval, squashed_circle",
+        "Cheeks": "prominent, puffed_out, horizontally_wide, {Skin_Blush_Color: #FFB6C1}",
+        "Jaw_Chin": "smooth_curve, non_existent_jawline, tiny_soft_pointed_chin",
+        "Nose": "microscopic_dot_or_absent"
+      },
+      "Eyes": {
+        "Shape": "large_vertical_ellipses, flattened_bottom",
+        "Outer_Corner": "tareme (drooping_downward_for_innocent_look)",
+        "Upper_Eyelid": "thick_dominant_{Theme_Color_2}_line, 2_to_3_thick_outward_spikes",
+        "Iris_Gradient": "vertical_gradient, top_{Eye_Top_Color: #001F3F}_to_bottom_{Eye_Bot_Color: #00E5FF}"
+      },
+      "Mouth": {
+        "Position": "lower_30_percent_of_face",
+        "Features": "single_sharp_upper_canine_fang_at_the_corner",
+        "Details": "small_rounded_pink_tongue_visible_when_open"
+      }
+    },
+
+    "Hair_and_Fur": {
+      "Scalp_Hair": {
+        "Length": "very_long, reaching_mid_thigh",
+        "Color": "base_{Theme_Color_1}, shadow_{Theme_Color_1}_dark, tips_white",
+        "Silhouette": {
+          "Front": "massive_bell_shape, wide_at_the_bottom, thick_straight_bangs",
+          "Ahoge": "single_prominent_v_shaped_hair_tuft_sticking_up_from_center_crown",
+          "Side_Locks": "thick_inward_curling_strands_framing_face_down_to_shoulders",
+          "Back": "heavily_layered_spiky_cape"
+        }
+      },
+      "Animal_Ears": {
+        "Type": "massive_oversized_fennec_ears",
+        "Outer_Fur": "smooth_{Theme_Color_1}_fading_to_white_tips",
+        "Inner_Fur": "dense_spiky_white_fluff_erupting_from_pale_pink_base",
+        "Angles": "45_degree_outward_flare"
+      },
+      "Tails": {
+        "Root_Location": "sprouting_from_lower_back, definitively_below_apron_ribbon",
+        "Geometry": "massive_comma_shape, curving_upwards",
+        "Volume": "extremely_high, thicker_than_the_characters_body",
+        "Texture": "smooth_upper_curves, jagged_fluffy_plush_intersections_at_tips",
+        "Color": "base_{Theme_Color_1}_gradient_fading_to_pure_white_tips"
+      }
+    },
+
+    "Wardrobe_Architecture": {
+      "Layer_1_Undergarments": {
+        "Legwear": "opaque_{Theme_Color_2}_tights, seamless, wrapping_feet_into_stubs, zero_footwear"
+      },
+      "Layer_2_Main": {
+        "Dress": "matte_{Theme_Color_2}_fabric, bell_shaped_a_line_skirt, ending_mid_thigh",
+        "Sleeves": "long_sleeves, puffing_at_shoulders",
+        "Cuffs": "stiff_thick_white_ruffled_bands_at_wrists"
+      },
+      "Layer_3_Accessories": {
+        "Apron": "pristine_white_matte_fabric, U_shaped_bottom, high_density_semi_circular_ruffled_borders",
+        "Apron_Fastener": "thick_white_fabric_bow_tied_on_lower_back",
+        "Skirt_Trim": "white_ruffled_petticoat_frills_peeking_at_bottom_hem"
+      },
+      "Head_and_Neck": {
+        "Bow_Tie": {
+          "Size": "{Bowtie_Size}",
+          "Color": "{Bowtie_Color}",
+          "Material": "stiff_ribbon",
+          "Structure": "double_loop_with_two_tails",
+          "Placement": "firmly_attached_to_center_collar_base, perfectly_below_the_chin"
+        },
+        "Headband": "white_ruffled_maid_fabric_strip, snapping_flat_to_crown_between_ears"
+      }
+    },
+
+    "Rendering_and_Materials": {
+      "Engine_Instructions": {
+        "Shading_Style": "cel-shaded, flat_colors, true_2d, anime_gacha_style",
+        "Lineart": "clean_vector_like, tinted_dark_mahogany, NO_pure_black_lines",
+        "Contrast": "high_contrast({Theme_Color_1}_vs_{Theme_Color_2})",
+        "Anti_3D_Modifiers": "NO_gloss, NO_plastic, NO_volumetric_lighting, strictly_2D_flat"
+      },
+      "Shape_Language": {
+        "Dominant_95_Percent": "rounded_geometry, circles, ovals, capsules, bells, teardrops",
+        "Sharp_5_Percent": "fang, ear_tips, hair_tips, eyelash_tips"
+      }
+    }
+  }
+}
+```

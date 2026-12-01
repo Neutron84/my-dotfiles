@@ -1,0 +1,22 @@
+# Fastfetch runtime caches and compiled binaries
+config/fastfetch/cache/
+config/fastfetch/src.*.c
+config/fastfetch/vm_src.*.c
+config/fastfetch/*.tmp
+config/fastfetch/*.bak
+config/fastfetch/*.bak.*
+config/fastfetch/config.jsonc.txt
+config/fastfetch/.no_autoupdate
+
+# OS / Editor / Temp files
+.directory
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+*.tmp
+*.bak
+.env
+.env.*
+!.env.example
