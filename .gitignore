@@ -8,6 +8,11 @@ config/fastfetch/*.bak.*
 config/fastfetch/config.jsonc.txt
 config/fastfetch/.no_autoupdate
 
+# Agent / AI instructions (local only, do not push)
+AGENTS.md
+CLAUDE.md
+.gemini/
+
 # OS / Editor / Temp files
 .directory
 .DS_Store
