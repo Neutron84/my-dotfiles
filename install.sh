@@ -14,33 +14,18 @@ usage() {
   cat <<'EOF'
 Usage: ./install.sh [OPTIONS] [MODULE...]
 
-Interactive dotfiles installer. Run without arguments to pick modules
-from a menu, or pass module names directly.
+Compact inline TUI installer for my-dotfiles.
 
 Options:
   -a, --all     Install all available modules
   -l, --list    List available modules
   -y, --yes     Non-interactive mode (accept defaults in module installers)
   -h, --help    Show this help message
-
-Examples:
-  ./install.sh
-  ./install.sh fastfetch
-  ./install.sh --all --yes
 EOF
 }
 
 has_tty() {
   [ -t 1 ] && [ -r /dev/tty ]
-}
-
-tty_read() {
-  local prompt="$1"
-  local varname="$2"
-  local input=""
-  printf '%s' "$prompt" >/dev/tty
-  IFS= read -r input </dev/tty || true
-  printf -v "$varname" '%s' "$input"
 }
 
 discover_local_modules() {
@@ -54,7 +39,7 @@ discover_local_modules() {
 
 discover_remote_modules() {
   local json
-  json="$(curl -fsSL --connect-timeout 5 --max-time 15 "$API_CONFIG" 2>/dev/null || true)"
+  json="$(curl -fsSL --connect-timeout 4 --max-time 12 "$API_CONFIG" 2>/dev/null || true)"
   [ -n "$json" ] || return 1
   printf '%s\n' "$json" \
     | awk -F'"' '
@@ -63,42 +48,78 @@ discover_remote_modules() {
       '
 }
 
-interactive_module_menu() {
+interactive_module_tui() {
   local -n _mods_ref=$1
   local -n _out_ref=$2
   local total="${#_mods_ref[@]}"
   local selected=()
+  local cursor=0
   local i
 
   for ((i = 0; i < total; i++)); do
     selected+=("1")
   done
 
+  local box_h=$((total + 5))
+  exec 3</dev/tty
+  _ROOT_TUI_ACTIVE=1
+
+  cleanup_root_tui() {
+    if [ "${_ROOT_TUI_ACTIVE:-0}" -eq 1 ]; then
+      _ROOT_TUI_ACTIVE=0
+      printf '\0338\033[J\033[?25h' >/dev/tty 2>/dev/null || true
+      exec 3<&- 2>/dev/null || true
+      trap 'rm -rf "${_TMP_DIR:-}"' EXIT
+      trap - INT TERM
+    fi
+  }
+  trap 'cleanup_root_tui; rm -rf "${_TMP_DIR:-}"' EXIT INT TERM
+
+  for ((i = 0; i < box_h; i++)); do
+    printf '\n' >/dev/tty
+  done
+  printf '\033[%dA\r\0337\033[?25l' "$box_h" >/dev/tty
+
   while true; do
-    printf '\n=== my-dotfiles Installer ===\n' >/dev/tty
-    printf 'Available modules:\n' >/dev/tty
+    printf '\0338\033[J' >/dev/tty
+    printf '\033[1mmy-dotfiles\033[0m\n' >/dev/tty
+    printf '%s\n' '-------------------------------------' >/dev/tty
     for ((i = 0; i < total; i++)); do
       local mark="[ ]"
       [ "${selected[$i]}" = "1" ] && mark="[x]"
-      printf '  %d) %s %s\n' "$((i + 1))" "$mark" "${_mods_ref[$i]}" >/dev/tty
+      if [ "$i" -eq "$cursor" ]; then
+        printf '\033[1;36m> %s %s\033[0m\n' "$mark" "${_mods_ref[$i]}" >/dev/tty
+      else
+        printf '  %s %s\n' "$mark" "${_mods_ref[$i]}" >/dev/tty
+      fi
     done
-    printf '\nControls:\n' >/dev/tty
-    printf '  [1-%d] Toggle module   [a] Select all   [n] Select none\n' "$total" >/dev/tty
-    printf '  [Enter / i] Install selected   [q] Quit\n' >/dev/tty
+    printf '%s\n' '-------------------------------------' >/dev/tty
+    printf '\033[2mUp/Dn:Move Space:Toggle a:All Enter:Go q:Quit\033[0m\n' >/dev/tty
+    printf '\0338' >/dev/tty
 
-    local choice=""
-    tty_read "Selection [Enter to install]: " choice
-    case "$choice" in
-      ""|i|I)
-        _out_ref=()
-        for ((i = 0; i < total; i++)); do
-          [ "${selected[$i]}" = "1" ] && _out_ref+=("${_mods_ref[$i]}")
-        done
-        if [ "${#_out_ref[@]}" -eq 0 ]; then
-          printf 'No modules selected.\n' >/dev/tty
-          continue
+    local key="" rc=0
+    IFS= read -rsn1 key <&3 || rc=$?
+    [ "$rc" -ne 0 ] && continue
+
+    if [ "$key" = $'\x1b' ]; then
+      local seq=""
+      IFS= read -rsn2 -t 0.05 seq <&3 || true
+      case "$seq" in
+        "[A") cursor=$(( (cursor - 1 + total) % total )) ;;
+        "[B") cursor=$(( (cursor + 1) % total )) ;;
+      esac
+      continue
+    fi
+
+    case "$key" in
+      k|K) cursor=$(( (cursor - 1 + total) % total )) ;;
+      j|J) cursor=$(( (cursor + 1) % total )) ;;
+      " ")
+        if [ "${selected[$cursor]}" = "1" ]; then
+          selected[$cursor]="0"
+        else
+          selected[$cursor]="1"
         fi
-        return 0
         ;;
       a|A)
         for ((i = 0; i < total; i++)); do selected[$i]="1"; done
@@ -106,24 +127,21 @@ interactive_module_menu() {
       n|N)
         for ((i = 0; i < total; i++)); do selected[$i]="0"; done
         ;;
+      "")
+        _out_ref=()
+        for ((i = 0; i < total; i++)); do
+          [ "${selected[$i]}" = "1" ] && _out_ref+=("${_mods_ref[$i]}")
+        done
+        if [ "${#_out_ref[@]}" -eq 0 ]; then
+          continue
+        fi
+        cleanup_root_tui
+        return 0
+        ;;
       q|Q)
+        cleanup_root_tui
         log "cancelled."
         exit 0
-        ;;
-      *)
-        local tok
-        for tok in $choice; do
-          if [[ "$tok" =~ ^[0-9]+$ ]] && [ "$tok" -ge 1 ] && [ "$tok" -le "$total" ]; then
-            local idx=$((tok - 1))
-            if [ "${selected[$idx]}" = "1" ]; then
-              selected[$idx]="0"
-            else
-              selected[$idx]="1"
-            fi
-          else
-            printf 'Invalid option: %s\n' "$tok" >/dev/tty
-          fi
-        done
         ;;
     esac
   done
@@ -200,7 +218,7 @@ main() {
   elif [ "$install_all" -eq 1 ] || [ "$non_interactive" -eq 1 ] || ! has_tty; then
     targets=("${available[@]}")
   else
-    interactive_module_menu available targets
+    interactive_module_tui available targets
   fi
 
   local tmp_dir=""

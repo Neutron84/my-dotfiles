@@ -15,7 +15,7 @@ usage() {
   cat <<'EOF'
 Usage: install.sh [OPTIONS]
 
-Install fastfetch configuration interactively with live logo preview.
+Install fastfetch configuration with an inline TUI logo picker and live preview.
 
 Options:
   --logo <spec>         Set logo non-interactively:
@@ -58,15 +58,6 @@ detect_os_info() {
 
 has_tty() {
   [ -t 1 ] && [ -r /dev/tty ]
-}
-
-tty_read() {
-  local prompt="$1"
-  local varname="$2"
-  local input=""
-  printf '%s' "$prompt" >/dev/tty
-  IFS= read -r input </dev/tty || true
-  printf -v "$varname" '%s' "$input"
 }
 
 build_logo_block() {
@@ -148,31 +139,6 @@ patch_config_logo() {
   ' "$block_file" "$src_cfg" > "$out_cfg"
 }
 
-render_live_preview() {
-  local base_cfg="$1"
-  local tmp_dir="$2"
-  local kind="$3"
-  local val="${4:-}"
-  local preview_height="${5:-}"
-
-  if ! command -v fastfetch >/dev/null 2>&1; then
-    warn "fastfetch is not installed yet; skipping live preview"
-    return 0
-  fi
-
-  local block_file="$tmp_dir/preview_logo.block"
-  local preview_cfg="$tmp_dir/preview.jsonc"
-  build_logo_block "$kind" "$val" > "$block_file"
-  if [ -n "$preview_height" ] && [ "$kind" = "image" ]; then
-    sed -i "s/\"height\": 27/\"height\": ${preview_height}/" "$block_file"
-  fi
-  patch_config_logo "$base_cfg" "$block_file" "$preview_cfg"
-
-  printf '\n--- Live Preview (%s%s) ---\n' "$kind" "${val:+: $val}" >/dev/tty
-  fastfetch -c "$preview_cfg" --structure "title:os:kernel:shell:uptime:memory:colors" </dev/tty >/dev/tty 2>/dev/null || true
-  printf '--------------------------------------\n' >/dev/tty
-}
-
 collect_image_list() {
   local local_img_dir="${1:-}"
   local out_tsv="$2"
@@ -188,7 +154,7 @@ collect_image_list() {
   fi
 
   local img_json
-  img_json="$(curl -fsSL --connect-timeout 5 --max-time 15 "$API_IMG" 2>/dev/null || true)"
+  img_json="$(curl -fsSL --connect-timeout 4 --max-time 12 "$API_IMG" 2>/dev/null || true)"
   [ -n "$img_json" ] || return 1
   printf '%s\n' "$img_json" \
     | awk -F'"' '
@@ -212,8 +178,7 @@ ensure_preview_image() {
     printf '%s\n' "$dest"
     return 0
   fi
-  printf '[fastfetch] fetching preview %s...\n' "$fname" >/dev/tty
-  if curl -fsSL --connect-timeout 5 --max-time 25 "$src_or_url" -o "${dest}.part" 2>/dev/null && [ -s "${dest}.part" ]; then
+  if curl -fsSL --connect-timeout 4 --max-time 20 "$src_or_url" -o "${dest}.part" 2>/dev/null && [ -s "${dest}.part" ]; then
     mv -f "${dest}.part" "$dest"
     printf '%s\n' "$dest"
     return 0
@@ -222,166 +187,388 @@ ensure_preview_image() {
   return 1
 }
 
-interactive_image_browser() {
-  local base_cfg="$1"
-  local tmp_dir="$2"
-  local local_img_dir="${3:-}"
-  local img_tsv="$tmp_dir/images.tsv"
-  local preview_cache="$tmp_dir/img_preview"
-  mkdir -p "$preview_cache"
+render_ansi_logo_lines() {
+  local mode="$1"
+  local val="${2:-}"
+  local cache_file="$3"
 
-  if ! collect_image_list "$local_img_dir" "$img_tsv" || [ ! -s "$img_tsv" ]; then
-    warn "could not fetch image list"
-    return 1
+  if [ -s "$cache_file" ]; then
+    return 0
   fi
 
-  local names=() sources=()
-  local n s u
-  while IFS=$'\t' read -r n s u; do
-    [ -n "$n" ] || continue
-    names+=("$n")
-    sources+=("$u")
-  done < "$img_tsv"
+  if [ "$mode" = "none" ]; then
+    printf '\n\n   [ No logo - compact text layout ]\n' > "$cache_file"
+    return 0
+  fi
 
-  local total="${#names[@]}"
-  [ "$total" -gt 0 ] || return 1
+  if ! command -v fastfetch >/dev/null 2>&1; then
+    printf '\n  [fastfetch not installed: preview unavailable]\n' > "$cache_file"
+    return 0
+  fi
 
-  local idx=0
-  local show_preview=1
-  local action=""
+  local term_arg="${TERM:-xterm-256color}"
+  [ "$term_arg" = "dumb" ] && term_arg="xterm-256color"
+
+  case "$mode" in
+    auto)
+      TERM="$term_arg" fastfetch -c none -s break --logo-type auto --logo-padding 0 --pipe false </dev/null 2>/dev/null \
+        | sed 's/\r$//' | head -n 13 > "$cache_file" || true
+      ;;
+    small)
+      TERM="$term_arg" fastfetch -c none -s break --logo-type small --logo-padding 0 --pipe false </dev/null 2>/dev/null \
+        | sed 's/\r$//' | head -n 13 > "$cache_file" || true
+      ;;
+    builtin)
+      TERM="$term_arg" fastfetch -c none -s break --logo-type builtin -l "$val" --logo-padding 0 --pipe false </dev/null 2>/dev/null \
+        | sed 's/\r$//' | head -n 13 > "$cache_file" || true
+      ;;
+  esac
+
+  if [ ! -s "$cache_file" ]; then
+    printf '\n  [Preview unavailable for: %s]\n' "${val:-$mode}" > "$cache_file"
+  fi
+}
+
+render_image_preview_payload() {
+  local img_path="$1"
+  local out_file="$2"
+  local use_kitty="$3"
+
+  if [ -s "$out_file" ]; then
+    return 0
+  fi
+  if ! command -v chafa >/dev/null 2>&1; then
+    printf '  [Install chafa for live image preview]\n  File: %s\n' "$(basename "$img_path")" > "$out_file"
+    return 0
+  fi
+
+  if [ "$use_kitty" -eq 1 ]; then
+    chafa -f kitty -s 26x12 --probe=off "$img_path" 2>/dev/null | sed 's/\x1b\[?25[lh]//g' > "$out_file" || true
+  else
+    chafa -f symbols -s 26x12 --probe=off "$img_path" 2>/dev/null | head -n 12 > "$out_file" || true
+  fi
+}
+
+interactive_logo_tui() {
+  local tmp_dir="$1"
+  local local_img_dir="${2:-}"
+  local preview_dir="$tmp_dir/tui_preview"
+  local img_cache="$tmp_dir/img_preview"
+  mkdir -p "$preview_dir" "$img_cache"
+
+  local use_kitty=0
+  if command -v chafa >/dev/null 2>&1 && { [ -n "${KITTY_WINDOW_ID:-}" ] || [[ "${TERM:-}" == *kitty* ]]; }; then
+    use_kitty=1
+  fi
+
+  # Builtin presets for quick Left/Right cycling on row 2
+  local builtins=("arch_small" "arch" "cachyos_small" "cachyos" "ubuntu_small" "fedora_small" "debian_small" "nixos_small" "linux")
+  local b_idx=0
+  local os_lc="${OS_ID,,}"
+  local bi
+  for bi in "${!builtins[@]}"; do
+    if [ "${builtins[$bi]}" = "${os_lc}_small" ] || [ "${builtins[$bi]}" = "$os_lc" ]; then
+      b_idx="$bi"
+      break
+    fi
+  done
+
+  # Lazy-loaded image list (only queried when user visits row 3 or presses Left/Right on it)
+  local img_loaded=0
+  local img_names=()
+  local img_srcs=()
+  local img_total=0
+  local img_idx=0
+  local img_pin=0
+
+  local cursor=0
+  local total_opts=5
+  local box_h=15
+  local right_col=36
+  local tty_fd
+  exec 3</dev/tty
+
+  _TUI_ACTIVE=1
+  local kitty_shown=0
+
+  cleanup_tui() {
+    if [ "${_TUI_ACTIVE:-0}" -eq 1 ]; then
+      _TUI_ACTIVE=0
+      if [ "$kitty_shown" -eq 1 ]; then
+        printf '\033_Ga=d\033\\' >/dev/tty 2>/dev/null || true
+      fi
+      printf '\0338\033[J\033[?25h' >/dev/tty 2>/dev/null || true
+      exec 3<&- 2>/dev/null || true
+      trap 'rm -rf "${_TMP_DIR:-}"' EXIT
+      trap - INT TERM
+    fi
+  }
+  trap 'cleanup_tui; rm -rf "${_TMP_DIR:-}"' EXIT INT TERM
+
+  # Reserve inline box height without taking over altscreen
+  local i
+  for ((i = 0; i < box_h; i++)); do
+    printf '\n' >/dev/tty
+  done
+  printf '\033[%dA\r\0337\033[?25l' "$box_h" >/dev/tty
 
   while true; do
-    local cur_name="${names[$idx]}"
-    local cur_src="${sources[$idx]}"
-    if [ "$show_preview" -eq 1 ]; then
-      local ppath=""
-      if ppath="$(ensure_preview_image "$cur_name" "$cur_src" "$preview_cache")"; then
-        render_live_preview "$base_cfg" "$tmp_dir" "image" "$ppath" "18"
+    local p_mode="" p_file="" is_kitty_img=0
+    local right_lines=()
+
+    case "$cursor" in
+      0)
+        p_mode="small"
+        p_file="$preview_dir/small.ansi"
+        render_ansi_logo_lines "small" "" "$p_file"
+        ;;
+      1)
+        p_mode="auto"
+        p_file="$preview_dir/auto.ansi"
+        render_ansi_logo_lines "auto" "" "$p_file"
+        ;;
+      2)
+        local bcur="${builtins[$b_idx]}"
+        p_mode="builtin"
+        p_file="$preview_dir/builtin_${bcur}.ansi"
+        render_ansi_logo_lines "builtin" "$bcur" "$p_file"
+        ;;
+      3)
+        if [ "$img_loaded" -eq 0 ]; then
+          img_loaded=1
+          local img_tsv="$tmp_dir/images.tsv"
+          if collect_image_list "$local_img_dir" "$img_tsv" && [ -s "$img_tsv" ]; then
+            local n s u
+            while IFS=$'\t' read -r n s u; do
+              [ -n "$n" ] || continue
+              img_names+=("$n")
+              img_srcs+=("$u")
+            done < "$img_tsv"
+            img_total="${#img_names[@]}"
+          fi
+        fi
+        if [ "$img_total" -gt 0 ]; then
+          local iname="${img_names[$img_idx]}"
+          local isrc="${img_srcs[$img_idx]}"
+          local ipath=""
+          if ipath="$(ensure_preview_image "$iname" "$isrc" "$img_cache")"; then
+            local ext="sym"
+            [ "$use_kitty" -eq 1 ] && ext="kitty"
+            p_file="$preview_dir/img_${iname}.${ext}"
+            render_image_preview_payload "$ipath" "$p_file" "$use_kitty"
+            if [ "$use_kitty" -eq 1 ] && command -v chafa >/dev/null 2>&1; then
+              is_kitty_img=1
+            fi
+          fi
+        else
+          right_lines=("" "  [Could not load image list]")
+        fi
+        ;;
+      4)
+        p_mode="none"
+        p_file="$preview_dir/none.ansi"
+        render_ansi_logo_lines "none" "" "$p_file"
+        ;;
+    esac
+
+    if [ "$is_kitty_img" -eq 0 ] && [ -n "$p_file" ] && [ -s "$p_file" ]; then
+      mapfile -t right_lines < "$p_file"
+    fi
+
+    # Redraw inline box in place
+    if [ "$kitty_shown" -eq 1 ]; then
+      printf '\033_Ga=d\033\\' >/dev/tty
+      kitty_shown=0
+    fi
+    printf '\0338\033[J' >/dev/tty
+
+    local img_label="Images    (1s preview)"
+    [ "$img_loaded" -eq 1 ] && img_label="Images    (${img_total} PNGs)"
+    local labels=(
+      "OS Small  (${OS_ID})"
+      "OS Full   (${OS_ID})"
+      "Builtin   [${builtins[$b_idx]}]"
+      "$img_label"
+      "No Logo"
+    )
+
+    local footer="Up/Dn:Move Enter:Install q:Quit"
+    if [ "$cursor" -eq 2 ]; then
+      footer="<-/->:Cycle /:Type Enter:Use"
+    elif [ "$cursor" -eq 3 ]; then
+      if [ "$img_pin" -eq 1 ] && [ "$img_total" -gt 0 ]; then
+        local short_n="${img_names[$img_idx]%.png}"
+        footer="Pin:${short_n:0:12} s:One Enter:All"
+      elif [ "$img_total" -gt 0 ]; then
+        local short_n="${img_names[$img_idx]%.png}"
+        footer="1s:${short_n:0:12} <-/->:Pin s:One"
       else
-        warn "failed to load preview for $cur_name"
+        footer="Up/Dn:Move q:Quit"
       fi
     fi
 
-    printf '\nImage [%d/%d]: %s\n' "$((idx + 1))" "$total" "$cur_name" >/dev/tty
-    printf '  [n/Enter] Next image   [p] Previous image\n' >/dev/tty
-    printf '  [s] Use ONLY this image\n' >/dev/tty
-    printf '  [a] Use ALL images (random rotation, downloads all %d PNGs)\n' "$total" >/dev/tty
-    printf '  [b] Back to logo menu\n' >/dev/tty
-    tty_read "Choice [n]: " action
-    case "${action:-n}" in
-      n|N)
-        idx=$(( (idx + 1) % total ))
-        show_preview=1
+    local r
+    for ((r = 0; r < box_h; r++)); do
+      local left_str=""
+      case "$r" in
+        0) left_str="Fastfetch Logo Setup" ;;
+        1) left_str="---------------------------------" ;;
+        2|3|4|5|6)
+          local idx=$((r - 2))
+          if [ "$idx" -eq "$cursor" ]; then
+            left_str="> ${labels[$idx]}"
+          else
+            left_str="  ${labels[$idx]}"
+          fi
+          ;;
+        7) left_str="---------------------------------" ;;
+        8) left_str="$footer" ;;
+        *) left_str="" ;;
+      esac
+
+      local rtxt=""
+      local ri=$((r - 1))
+      if [ "$r" -ge 1 ] && [ "$is_kitty_img" -eq 0 ] && [ "$ri" -lt "${#right_lines[@]}" ]; then
+        rtxt="${right_lines[$ri]}"
+      fi
+
+      if [ "$r" -eq 0 ]; then
+        printf '\033[1m%-33.33s\033[0m | \033[2mLive Preview\033[0m\n' "$left_str" >/dev/tty
+      elif [ "$r" -eq 8 ]; then
+        printf '\033[2m%-33.33s\033[0m | %s\033[0m\n' "$left_str" "$rtxt" >/dev/tty
+      elif [ "$r" -ge 2 ] && [ "$r" -le 6 ] && [ "$((r - 2))" -eq "$cursor" ]; then
+        printf '\033[1;36m%-33.33s\033[0m | %s\033[0m\n' "$left_str" "$rtxt" >/dev/tty
+      else
+        printf '%-33.33s | %s\033[0m\n' "$left_str" "$rtxt" >/dev/tty
+      fi
+    done
+
+    if [ "$is_kitty_img" -eq 1 ] && [ -s "$p_file" ]; then
+      printf '\0338\033[1B\033[%dG' "$((right_col + 1))" >/dev/tty
+      cat "$p_file" >/dev/tty
+      kitty_shown=1
+    fi
+
+    # Return cursor to anchor at top-left of box
+    printf '\0338' >/dev/tty
+
+    # Wait for key (1s timeout when cycling Images so preview updates every 1s)
+    local key="" rc=0
+    if [ "$cursor" -eq 3 ] && [ "$img_pin" -eq 0 ] && [ "$img_total" -gt 1 ]; then
+      IFS= read -rsn1 -t 1 key <&3 || rc=$?
+    else
+      IFS= read -rsn1 key <&3 || rc=$?
+    fi
+
+    if [ "$rc" -ne 0 ]; then
+      if [ "$cursor" -eq 3 ] && [ "$img_pin" -eq 0 ] && [ "$img_total" -gt 1 ]; then
+        img_idx=$(( (img_idx + 1) % img_total ))
+      fi
+      continue
+    fi
+
+    if [ "$key" = $'\x1b' ]; then
+      local seq=""
+      IFS= read -rsn2 -t 0.05 seq <&3 || true
+      case "$seq" in
+        "[A") cursor=$(( (cursor - 1 + total_opts) % total_opts )); continue ;;
+        "[B") cursor=$(( (cursor + 1) % total_opts )); continue ;;
+        "[C")
+          if [ "$cursor" -eq 2 ]; then
+            b_idx=$(( (b_idx + 1) % ${#builtins[@]} ))
+          elif [ "$cursor" -eq 3 ] && [ "$img_total" -gt 0 ]; then
+            img_pin=1
+            img_idx=$(( (img_idx + 1) % img_total ))
+          fi
+          continue
+          ;;
+        "[D")
+          if [ "$cursor" -eq 2 ]; then
+            b_idx=$(( (b_idx - 1 + ${#builtins[@]}) % ${#builtins[@]} ))
+          elif [ "$cursor" -eq 3 ] && [ "$img_total" -gt 0 ]; then
+            img_pin=1
+            img_idx=$(( (img_idx - 1 + img_total) % img_total ))
+          fi
+          continue
+          ;;
+      esac
+      continue
+    fi
+
+    case "$key" in
+      k|K) cursor=$(( (cursor - 1 + total_opts) % total_opts )) ;;
+      j|J) cursor=$(( (cursor + 1) % total_opts )) ;;
+      l|L)
+        if [ "$cursor" -eq 2 ]; then
+          b_idx=$(( (b_idx + 1) % ${#builtins[@]} ))
+        elif [ "$cursor" -eq 3 ] && [ "$img_total" -gt 0 ]; then
+          img_pin=1
+          img_idx=$(( (img_idx + 1) % img_total ))
+        fi
         ;;
-      p|P)
-        idx=$(( (idx - 1 + total) % total ))
-        show_preview=1
+      h|H)
+        if [ "$cursor" -eq 2 ]; then
+          b_idx=$(( (b_idx - 1 + ${#builtins[@]}) % ${#builtins[@]} ))
+        elif [ "$cursor" -eq 3 ] && [ "$img_total" -gt 0 ]; then
+          img_pin=1
+          img_idx=$(( (img_idx - 1 + img_total) % img_total ))
+        fi
+        ;;
+      "/")
+        if [ "$cursor" -eq 2 ]; then
+          printf '\0338\033[%dB\r\033[K\033[?25hBuiltin logo name: ' "$((box_h - 1))" >/dev/tty
+          local custom_name=""
+          IFS= read -r custom_name <&3 || true
+          printf '\033[?25l' >/dev/tty
+          if [ -n "$custom_name" ]; then
+            builtins=("$custom_name" "${builtins[@]}")
+            b_idx=0
+          fi
+        fi
+        ;;
+      " ")
+        if [ "$cursor" -eq 3 ] && [ "$img_total" -gt 0 ]; then
+          img_pin=$((1 - img_pin))
+        fi
         ;;
       s|S)
-        CHOSEN_KIND="image"
-        CHOSEN_VAL="~/.config/fastfetch/img/${cur_name}"
-        CHOSEN_IMG_MODE="single"
-        CHOSEN_IMG_NAME="$cur_name"
-        CHOSEN_IMG_SRC="$cur_src"
-        return 0
-        ;;
-      a|A)
-        CHOSEN_KIND="image"
-        CHOSEN_VAL="~/.config/fastfetch/img/*.png"
-        CHOSEN_IMG_MODE="all"
-        return 0
-        ;;
-      b|B)
-        return 1
-        ;;
-      *)
-        show_preview=0
-        ;;
-    esac
-  done
-}
-
-interactive_logo_menu() {
-  local base_cfg="$1"
-  local tmp_dir="$2"
-  local local_img_dir="${3:-}"
-
-  while true; do
-    printf '\n=== Fastfetch Logo Setup ===\n' >/dev/tty
-    printf 'Detected OS: %s (%s)\n\n' "$OS_PRETTY" "$OS_ID" >/dev/tty
-    printf '  1) OS Small  (compact distro logo) [Recommended]\n' >/dev/tty
-    printf '  2) OS Auto   (full distro logo)\n' >/dev/tty
-    printf '  3) Custom Builtin Logo (e.g. arch, arch_small, linux)\n' >/dev/tty
-    printf '  4) Custom / Anime Images (live preview & select one or all)\n' >/dev/tty
-    printf '  5) None (no logo)\n' >/dev/tty
-
-    local choice=""
-    tty_read "Select option [1]: " choice
-    choice="${choice:-1}"
-
-    case "$choice" in
-      1)
-        render_live_preview "$base_cfg" "$tmp_dir" "small" ""
-        local ok=""
-        tty_read "Use OS Small logo? [Y/n]: " ok
-        case "${ok:-y}" in
-          y|Y|yes|YES) CHOSEN_KIND="small"; CHOSEN_VAL=""; CHOSEN_IMG_MODE="none"; return 0 ;;
-        esac
-        ;;
-      2)
-        render_live_preview "$base_cfg" "$tmp_dir" "auto" ""
-        local ok=""
-        tty_read "Use OS Auto logo? [Y/n]: " ok
-        case "${ok:-y}" in
-          y|Y|yes|YES) CHOSEN_KIND="auto"; CHOSEN_VAL=""; CHOSEN_IMG_MODE="none"; return 0 ;;
-        esac
-        ;;
-      3)
-        while true; do
-          local bname=""
-          printf '\nTip: enter a fastfetch logo name (e.g. arch, arch_small, cachyos_small) or "list" to search, "back" to return.\n' >/dev/tty
-          tty_read "Builtin logo name: " bname
-          [ -z "$bname" ] && continue
-          case "$bname" in
-            back|BACK) break ;;
-            list|LIST)
-              if command -v fastfetch >/dev/null 2>&1; then
-                local q=""
-                tty_read "Filter keyword (empty for first 30): " q
-                if [ -n "$q" ]; then
-                  fastfetch --list-logos | grep -i "$q" | head -n 40 >/dev/tty || true
-                else
-                  fastfetch --list-logos | head -n 32 >/dev/tty
-                fi
-              else
-                warn "fastfetch not installed; cannot list logos"
-              fi
-              continue
-              ;;
-          esac
-          render_live_preview "$base_cfg" "$tmp_dir" "builtin" "$bname"
-          local ok=""
-          tty_read "Use builtin logo '$bname'? [Y/n]: " ok
-          case "${ok:-y}" in
-            y|Y|yes|YES) CHOSEN_KIND="builtin"; CHOSEN_VAL="$bname"; CHOSEN_IMG_MODE="none"; return 0 ;;
-          esac
-        done
-        ;;
-      4)
-        if interactive_image_browser "$base_cfg" "$tmp_dir" "$local_img_dir"; then
+        if [ "$cursor" -eq 3 ] && [ "$img_total" -gt 0 ]; then
+          CHOSEN_KIND="image"
+          CHOSEN_IMG_MODE="single"
+          CHOSEN_IMG_NAME="${img_names[$img_idx]}"
+          CHOSEN_IMG_SRC="${img_srcs[$img_idx]}"
+          CHOSEN_VAL="~/.config/fastfetch/img/${CHOSEN_IMG_NAME}"
+          cleanup_tui
           return 0
         fi
         ;;
-      5)
-        render_live_preview "$base_cfg" "$tmp_dir" "none" ""
-        local ok=""
-        tty_read "Install with no logo? [Y/n]: " ok
-        case "${ok:-y}" in
-          y|Y|yes|YES) CHOSEN_KIND="none"; CHOSEN_VAL=""; CHOSEN_IMG_MODE="none"; return 0 ;;
+      "")
+        case "$cursor" in
+          0) CHOSEN_KIND="small"; CHOSEN_VAL=""; CHOSEN_IMG_MODE="none" ;;
+          1) CHOSEN_KIND="auto"; CHOSEN_VAL=""; CHOSEN_IMG_MODE="none" ;;
+          2) CHOSEN_KIND="builtin"; CHOSEN_VAL="${builtins[$b_idx]}"; CHOSEN_IMG_MODE="none" ;;
+          3)
+            if [ "$img_pin" -eq 1 ] && [ "$img_total" -gt 0 ]; then
+              CHOSEN_KIND="image"
+              CHOSEN_IMG_MODE="single"
+              CHOSEN_IMG_NAME="${img_names[$img_idx]}"
+              CHOSEN_IMG_SRC="${img_srcs[$img_idx]}"
+              CHOSEN_VAL="~/.config/fastfetch/img/${CHOSEN_IMG_NAME}"
+            else
+              CHOSEN_KIND="image"
+              CHOSEN_IMG_MODE="all"
+              CHOSEN_VAL="~/.config/fastfetch/img/*.png"
+            fi
+            ;;
+          4) CHOSEN_KIND="none"; CHOSEN_VAL=""; CHOSEN_IMG_MODE="none" ;;
         esac
+        cleanup_tui
+        return 0
         ;;
-      *)
-        printf 'Invalid selection.\n' >/dev/tty
+      q|Q)
+        cleanup_tui
+        log "cancelled."
+        exit 0
         ;;
     esac
   done
@@ -389,7 +576,7 @@ interactive_logo_menu() {
 
 check_dependencies() {
   local req=(fastfetch curl bash awk sed grep ip)
-  local opt=(gcc clang iw nmcli ethtool ss)
+  local opt=(gcc clang iw nmcli ethtool ss chafa)
   local missing_req=()
   local missing_opt=()
   local cmd
@@ -405,7 +592,7 @@ check_dependencies() {
     warn "missing recommended commands: ${missing_req[*]}"
   fi
   if [ "${#missing_opt[@]}" -gt 0 ]; then
-    log "optional commands not found (some modules may show less detail): ${missing_opt[*]}"
+    log "optional commands not found: ${missing_opt[*]}"
   fi
 }
 
@@ -500,7 +687,7 @@ main() {
       *) die "invalid --logo specification: $logo_spec" ;;
     esac
   elif [ "$non_interactive" -eq 0 ] && has_tty; then
-    interactive_logo_menu "$base_cfg" "$tmp_dir" "$local_img_dir"
+    interactive_logo_tui "$tmp_dir" "$local_img_dir"
   else
     log "non-interactive mode: defaulting to OS small logo (${OS_ID})"
   fi

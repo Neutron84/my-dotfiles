@@ -23,7 +23,7 @@ Run the interactive root installer (lets you select modules and logo options):
 curl -fsSL https://raw.githubusercontent.com/Neutron84/my-dotfiles/main/install.sh | bash
 ```
 
-Install only fastfetch (interactive logo picker with live preview; does not download images unless selected):
+Install only fastfetch (compact inline TUI with side-by-side live logo preview and 1s live image cycling; does not download images unless selected):
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Neutron84/my-dotfiles/main/config/fastfetch/install.sh | bash
