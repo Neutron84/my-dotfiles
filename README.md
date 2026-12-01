@@ -35,10 +35,11 @@ Non-interactive fastfetch install (defaults to compact OS logo):
 curl -fsSL https://raw.githubusercontent.com/Neutron84/my-dotfiles/main/config/fastfetch/install.sh | bash -s -- --yes
 ```
 
-Or specify a logo directly (`auto`, `small`, `none`, `builtin:<name>`, `images`, `image:<file>`):
+Or specify a logo directly (`auto`, `small`, `none`, `builtin:<name>`, `images`, `image:<file>`, `path:<file_or_dir>`):
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Neutron84/my-dotfiles/main/config/fastfetch/install.sh | bash -s -- --logo builtin:arch_small
+curl -fsSL https://raw.githubusercontent.com/Neutron84/my-dotfiles/main/config/fastfetch/install.sh | bash -s -- --logo path:~/Pictures/logos
 ```
 
 Local clone usage:

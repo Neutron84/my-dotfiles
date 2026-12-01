@@ -60,7 +60,8 @@ interactive_module_tui() {
     selected+=("1")
   done
 
-  local box_h=$((total + 5))
+  local row_count=$((total + 1)) # modules + explicit Exit row
+  local box_h=$((row_count + 5))
   exec 3</dev/tty
   _ROOT_TUI_ACTIVE=1
 
@@ -83,7 +84,7 @@ interactive_module_tui() {
   while true; do
     printf '\0338\033[J' >/dev/tty
     printf '\033[1mmy-dotfiles\033[0m\n' >/dev/tty
-    printf '%s\n' '-------------------------------------' >/dev/tty
+    printf '%s\n' '---------------------------------------' >/dev/tty
     for ((i = 0; i < total; i++)); do
       local mark="[ ]"
       [ "${selected[$i]}" = "1" ] && mark="[x]"
@@ -93,8 +94,13 @@ interactive_module_tui() {
         printf '  %s %s\n' "$mark" "${_mods_ref[$i]}" >/dev/tty
       fi
     done
-    printf '%s\n' '-------------------------------------' >/dev/tty
-    printf '\033[2mUp/Dn:Move Space:Toggle a:All Enter:Go q:Quit\033[0m\n' >/dev/tty
+    if [ "$cursor" -eq "$total" ]; then
+      printf '\033[1;31m> Exit (Cancel)\033[0m\n' >/dev/tty
+    else
+      printf '  Exit (Cancel)\n' >/dev/tty
+    fi
+    printf '%s\n' '---------------------------------------' >/dev/tty
+    printf '\033[2mUp/Dn:Move Space:Toggle Enter:Go q:Exit\033[0m\n' >/dev/tty
     printf '\0338' >/dev/tty
 
     local key="" rc=0
@@ -102,23 +108,33 @@ interactive_module_tui() {
     [ "$rc" -ne 0 ] && continue
 
     if [ "$key" = $'\x1b' ]; then
-      local seq=""
-      IFS= read -rsn2 -t 0.05 seq <&3 || true
-      case "$seq" in
-        "[A") cursor=$(( (cursor - 1 + total) % total )) ;;
-        "[B") cursor=$(( (cursor + 1) % total )) ;;
-      esac
+      local c1="" seq=""
+      IFS= read -rsn1 -t 0.03 c1 <&3 || true
+      if [ -z "$c1" ]; then
+        cleanup_root_tui
+        log "cancelled."
+        exit 0
+      fi
+      if [ "$c1" = "[" ]; then
+        IFS= read -rsn1 -t 0.02 seq <&3 || true
+        case "$seq" in
+          "A") cursor=$(( (cursor - 1 + row_count) % row_count )) ;;
+          "B") cursor=$(( (cursor + 1) % row_count )) ;;
+        esac
+      fi
       continue
     fi
 
     case "$key" in
-      k|K) cursor=$(( (cursor - 1 + total) % total )) ;;
-      j|J) cursor=$(( (cursor + 1) % total )) ;;
+      k|K) cursor=$(( (cursor - 1 + row_count) % row_count )) ;;
+      j|J) cursor=$(( (cursor + 1) % row_count )) ;;
       " ")
-        if [ "${selected[$cursor]}" = "1" ]; then
-          selected[$cursor]="0"
-        else
-          selected[$cursor]="1"
+        if [ "$cursor" -lt "$total" ]; then
+          if [ "${selected[$cursor]}" = "1" ]; then
+            selected[$cursor]="0"
+          else
+            selected[$cursor]="1"
+          fi
         fi
         ;;
       a|A)
@@ -128,6 +144,11 @@ interactive_module_tui() {
         for ((i = 0; i < total; i++)); do selected[$i]="0"; done
         ;;
       "")
+        if [ "$cursor" -eq "$total" ]; then
+          cleanup_root_tui
+          log "cancelled."
+          exit 0
+        fi
         _out_ref=()
         for ((i = 0; i < total; i++)); do
           [ "${selected[$i]}" = "1" ] && _out_ref+=("${_mods_ref[$i]}")
